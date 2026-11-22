@@ -33,7 +33,11 @@ class HealthReportService(
     @Value("\${app.monitoring.memory-warn-percent:90}") private val memoryWarnPercent: Int,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
-    private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()
+    /**
+     * HTTP/1.1 로 고정: 기본값(HTTP/2)은 http:// 에 "Upgrade: h2c" 를 붙이는데,
+     * 사이드카의 socket.io 가 자기 주소가 아닌 업그레이드 요청을 끊어 버려서 켜져 있어도 "응답 없음" 으로 보였다.
+     */
+    private val http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(5)).build()
 
     fun collect(now: LocalDateTime = LocalDateTime.now(SEOUL)): HealthReportResDto {
         val warnings = mutableListOf<String>()
