@@ -37,4 +37,8 @@ class JpaRetentionPurger(private val em: EntityManager) : RetentionPurger {
     override fun deleteRevokedRefreshTokensBefore(before: LocalDateTime): Int =
         em.createQuery("delete from RefreshToken r where (r.revokedAt is not null and r.revokedAt < :before) or r.expiresAt < :before")
             .setParameter("before", before).executeUpdate()
+
+    @Transactional
+    override fun deleteTeamAuditLogsBefore(before: LocalDateTime): Int =
+        em.createQuery("delete from TeamAuditLog l where l.createdDt < :before").setParameter("before", before).executeUpdate()
 }

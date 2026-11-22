@@ -363,6 +363,7 @@
     <string name="error_INVITE_LINK_NOT_FOUND">招待リンクが見つからないか、削除されました</string>
     <string name="error_INVITE_LINK_PASSWORD_REQUIRED">この招待リンクにはパスワードが必要です</string>
     <string name="error_INVITE_LINK_WRONG_PASSWORD">招待リンクのパスワードが違います</string>
+    <string name="error_EMAIL_DOMAIN_NOT_ALLOWED">このチームには指定された会社のメールだけが参加できます。</string>
     <string name="error_INVALID_INVITE_LINK_PASSWORD">招待リンクのパスワードは4〜64文字にしてください</string>
     <string name="error_REFUND_ALREADY_DONE">すでに返金済みの決済です</string>
     <string name="error_REFUND_NOT_LATEST">返金できるのは最新の決済だけです</string>

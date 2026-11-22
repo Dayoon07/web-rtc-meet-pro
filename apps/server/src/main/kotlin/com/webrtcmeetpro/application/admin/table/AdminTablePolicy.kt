@@ -21,6 +21,7 @@ object AdminTablePolicy {
         "teams" to TableInfo("팀", "팀"),
         "team_members" to TableInfo("팀", "팀원"),
         "team_invitations" to TableInfo("팀", "팀 초대"),
+        "team_audit_logs" to TableInfo("팀", "팀 관리 이력", "Business 팀의 소유자·관리자가 보는 기록. 1년 지나면 자동으로 지운다"),
         "chat_rooms" to TableInfo("채팅", "채팅방"),
         "chat_room_members" to TableInfo("채팅", "채팅방 참여자"),
         "chat_messages" to TableInfo("채팅", "채팅 메시지", "부적절한 메시지는 deleted_yn = Y 로 숨긴다"),
@@ -42,6 +43,7 @@ object AdminTablePolicy {
     /** 기록·결제처럼 고치면 안 되거나 서버만 쓰는 테이블 */
     val readOnlyTables = setOf(
         "refresh_tokens", "login_histories", "billing_keys", "payments", "meeting_events", "admin_data_changes", "admin_access_logs",
+        "team_audit_logs",
     )
 
     /** 회원처럼 비밀번호 암호화 등 서버 로직을 거쳐야 하는 테이블은 행 추가를 막는다 */

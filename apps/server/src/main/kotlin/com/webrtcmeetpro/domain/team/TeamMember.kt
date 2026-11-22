@@ -38,6 +38,12 @@ enum class TeamPermission(val deniedError: ErrorCode) {
     REMOVE_MEMBER(ErrorCode.CANNOT_REMOVE_MEMBER),
 
     DELETE_TEAM(ErrorCode.NOT_TEAM_OWNER),
+
+    /** 팀 이름·주소·이메일 도메인 제한 */
+    MANAGE_TEAM(ErrorCode.NOT_TEAM_OWNER),
+
+    /** 관리 이력 보기 (Business) */
+    VIEW_AUDIT_LOG(ErrorCode.CANNOT_VIEW_AUDIT_LOG),
 }
 
 /** 역할을 추가하거나 권한을 조정할 때는 여기만 바꾼다 */
@@ -45,7 +51,7 @@ enum class TeamRole(val permissions: Set<TeamPermission>) {
     /** 권한이 새로 생기면 자동으로 포함된다 */
     OWNER(TeamPermission.entries.toSet()),
 
-    ADMIN(setOf(TeamPermission.INVITE_MEMBER, TeamPermission.CREATE_GROUP_ROOM, TeamPermission.CANCEL_ANY_MEETING, TeamPermission.REMOVE_MEMBER, TeamPermission.DELETE_ANY_MESSAGE)),
+    ADMIN(setOf(TeamPermission.INVITE_MEMBER, TeamPermission.CREATE_GROUP_ROOM, TeamPermission.CANCEL_ANY_MEETING, TeamPermission.REMOVE_MEMBER, TeamPermission.DELETE_ANY_MESSAGE, TeamPermission.VIEW_AUDIT_LOG)),
 
     MEMBER(emptySet()),
     ;

@@ -87,6 +87,12 @@ class ChatRoom protected constructor(
         this.categoryId = categoryId
     }
 
+    /** 사이드바에서 끌어 옮긴 자리. 같은 카테고리 안에서 작을수록 위 */
+    fun place(categoryId: Long?, order: Int) {
+        moveTo(categoryId)
+        sortOrder = order
+    }
+
     fun touch(at: LocalDateTime = LocalDateTime.now()) {
         lastMessageAt = at
     }

@@ -2,6 +2,7 @@ package com.webrtcmeetpro.application.team
 
 import com.webrtcmeetpro.domain.team.dto.res.InvitationResDto
 import com.webrtcmeetpro.domain.team.dto.res.TeamDetailResDto
+import com.webrtcmeetpro.domain.team.dto.res.TeamSettingsResDto
 import com.webrtcmeetpro.domain.team.dto.res.TeamLimitsResDto
 import com.webrtcmeetpro.domain.team.dto.res.TeamMemberResDto
 import com.webrtcmeetpro.domain.team.dto.res.TeamSummaryResDto
@@ -27,6 +28,7 @@ import com.webrtcmeetpro.domain.team.TeamMember
 import com.webrtcmeetpro.domain.team.TeamMemberRepository
 import com.webrtcmeetpro.domain.team.TeamMemberStatus
 import com.webrtcmeetpro.domain.team.TeamRepository
+import com.webrtcmeetpro.domain.team.TeamAuditAction
 import com.webrtcmeetpro.domain.team.TeamPermission
 import com.webrtcmeetpro.domain.team.TeamRole
 import com.webrtcmeetpro.domain.team.TeamStatus
@@ -54,6 +56,7 @@ class TeamService(
     private val mail: MailService,
     private val web: WebProperties,
     private val overage: MemberOverageService,
+    private val audit: TeamAuditService,
 ) {
     private val random = SecureRandom()
 
@@ -90,7 +93,49 @@ class TeamService(
                 overageAllowed = overage.settingsTeam(team).overageAllowed, overagePrice = plan.overagePricePerMember,
                 usedMembers = seats.members, ownedTeamCount = planService.ownedTeams(team.ownerId).size,
             ),
+            settings = TeamSettingsResDto(team.slug, team.allowedEmailDomains, plan.adminTools),
         )
+    }
+
+    /** 고정 주소로 들어온 사람: 팀원이면 그 팀을 연다 */
+    fun bySlug(rawSlug: String, userId: Long): TeamSummaryResDto {
+        val slug = Team.normalizeSlug(rawSlug).getOrNull() ?: throw BusinessException(ErrorCode.TEAM_NOT_FOUND)
+        val team = teamRepository.findBySlug(slug)?.takeIf { it.status == TeamStatus.ACTIVE } ?: throw BusinessException(ErrorCode.TEAM_NOT_FOUND)
+        val me = access.requireMember(team.id!!, userId)
+        return summary(team, me.role, memberRepository.countByTeamIdAndStatus(team.id!!, TeamMemberStatus.ACTIVE).toInt())
+    }
+
+    /** slug 를 비우면 고정 주소를 없앤다 */
+    @Transactional
+    fun update(teamId: Long, userId: Long, name: String, description: String?, rawSlug: String?): TeamSummaryResDto {
+        val me = access.requirePermission(teamId, userId, TeamPermission.MANAGE_TEAM)
+        val team = access.requireTeam(teamId)
+        if (name.isBlank()) throw BusinessException(ErrorCode.INVALID_INPUT)
+        val slug = Team.normalizeSlug(rawSlug).getOrElse { throw BusinessException(ErrorCode.TEAM_SLUG_INVALID) }
+        if (slug != null && teamRepository.findBySlug(slug)?.takeIf { it.id != teamId } != null) throw BusinessException(ErrorCode.TEAM_SLUG_TAKEN)
+
+        val oldName = team.name
+        val oldSlug = team.slug
+        team.rename(name, description)
+        team.changeSlug(slug)
+        if (team.name != oldName) audit.record(teamId, userId, TeamAuditAction.TEAM_RENAMED, oldName, team.name)
+        if (slug != oldSlug) audit.record(teamId, userId, TeamAuditAction.TEAM_SLUG_CHANGED, oldSlug, slug)
+        return summary(team, me.role, memberRepository.countByTeamIdAndStatus(teamId, TeamMemberStatus.ACTIVE).toInt())
+    }
+
+    /** 빈 목록이면 제한을 푼다. 푸는 것은 플랜과 관계없이 된다 */
+    @Transactional
+    fun restrictEmailDomains(teamId: Long, userId: Long, raw: Collection<String>): TeamSettingsResDto {
+        access.requirePermission(teamId, userId, TeamPermission.MANAGE_TEAM)
+        val team = access.requireTeam(teamId)
+        val plan = planService.planOfTeam(teamId)
+        val domains = Team.normalizeDomains(raw).getOrElse { throw BusinessException(ErrorCode.INVALID_EMAIL_DOMAIN) }
+        if (domains.isNotEmpty() && !plan.adminTools) throw BusinessException(ErrorCode.PLAN_ADMIN_TOOLS_REQUIRED)
+        if (domains != team.allowedEmailDomains) {
+            team.restrictEmailDomains(domains)
+            audit.record(teamId, userId, TeamAuditAction.EMAIL_DOMAINS_CHANGED, null, domains.joinToString(", ").ifEmpty { null })
+        }
+        return TeamSettingsResDto(team.slug, team.allowedEmailDomains, plan.adminTools)
     }
 
     @Transactional
@@ -110,6 +155,7 @@ class TeamService(
 
         // 대기 중인 초대도 자리를 차지한다. 이미 소유자의 다른 팀에 있는 사람은 자리를 더 차지하지 않는다
         val plan = planService.planOfTeam(teamId)
+        requireAllowedEmail(team, plan, email)
         if (invitee == null || invitee.id!! !in planService.ownerMemberIds(team.ownerId)) {
             overage.requireSeat(team, plan, ownerSeats(team).total.toLong())
         }
@@ -138,6 +184,7 @@ class TeamService(
         mail.sendAfterCommit(
             MailTemplates.teamInvitation(email, MailLanguage.current(), team.name, inviterUser.nickname, link, registered = invitee != null),
         )
+        audit.record(teamId, inviterId, TeamAuditAction.MEMBER_INVITED, email)
         return invitationView(invitation, team, inviterUser)
     }
 
@@ -165,6 +212,7 @@ class TeamService(
         val team = access.requireTeam(invitation.teamId)
 
         val plan = planService.planOfTeam(team.id!!)
+        requireAllowedEmail(team, plan, user.email)
         val active = memberRepository.countByTeamIdAndStatus(team.id!!, TeamMemberStatus.ACTIVE)
         val ownerMembers = planService.ownerMemberIds(team.ownerId)
         if (userId !in ownerMembers) overage.requireSeat(team, plan, ownerMembers.size.toLong())
@@ -176,6 +224,7 @@ class TeamService(
         }
         invitation.accept()
         overage.onMemberJoined(team.id!!)
+        audit.record(team.id!!, userId, TeamAuditAction.MEMBER_JOINED, user.nickname, "invitation")
         notifications.notify(
             listOf(invitation.inviterId),
             NotificationType.TEAM_INVITATION_ACCEPTED,
@@ -196,6 +245,7 @@ class TeamService(
         val invitation = invitationRepository.findInvitationById(invitationId)?.takeIf { it.teamId == teamId && it.isPending() }
             ?: throw BusinessException(ErrorCode.INVITATION_NOT_FOUND)
         invitation.cancel()
+        audit.record(teamId, userId, TeamAuditAction.INVITATION_CANCELED, invitation.inviteeEmail)
     }
 
     /** OWNER 와 자기 자신은 바꿀 수 없다 */
@@ -206,7 +256,9 @@ class TeamService(
         val target = memberRepository.findByTeamIdAndUserId(teamId, targetUserId)?.takeIf { it.status == TeamMemberStatus.ACTIVE }
             ?: throw BusinessException(ErrorCode.NOT_TEAM_MEMBER)
         target.changeRole(role)
-        return memberView(target, findUser(targetUserId))
+        val user = findUser(targetUserId)
+        audit.record(teamId, actorId, TeamAuditAction.ROLE_CHANGED, user.nickname, role.name)
+        return memberView(target, user)
     }
 
     /** OWNER 는 나갈 수 없고 팀을 삭제해야 한다 */
@@ -216,6 +268,7 @@ class TeamService(
         if (me.role == TeamRole.OWNER) throw BusinessException(ErrorCode.OWNER_CANNOT_LEAVE)
         me.leave()
         leaveTeamChatRooms(teamId, userId)
+        audit.record(teamId, userId, TeamAuditAction.MEMBER_LEFT, findUser(userId).nickname)
     }
 
     /** ADMIN 은 일반 팀원만 내보낼 수 있다 */
@@ -227,6 +280,7 @@ class TeamService(
         if (!actor.canRemove(target)) throw BusinessException(ErrorCode.CANNOT_REMOVE_MEMBER)
         target.kick()
         leaveTeamChatRooms(teamId, targetUserId)
+        audit.record(teamId, actorId, TeamAuditAction.MEMBER_REMOVED, findUser(targetUserId).nickname)
     }
 
     /** 행은 지우지 않고 예약 회의·초대·채팅방·팀원을 정리한 뒤 DELETED 로 바꾼다 */
@@ -278,7 +332,7 @@ class TeamService(
     private fun newToken() = ByteArray(24).also(random::nextBytes).let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
 
     private fun summary(team: Team, role: TeamRole, memberCount: Int) =
-        TeamSummaryResDto(team.id!!, team.name, team.description, team.ownerId, role, role.permissions.sorted(), memberCount, team.createdDt)
+        TeamSummaryResDto(team.id!!, team.name, team.description, team.ownerId, role, role.permissions.sorted(), memberCount, team.createdDt, team.slug)
 
     private fun memberView(m: TeamMember, u: User, removable: Boolean = false) =
         TeamMemberResDto(u.id!!, u.nickname, u.email, u.profileImageUrl, m.role, m.joinedAt, removable)

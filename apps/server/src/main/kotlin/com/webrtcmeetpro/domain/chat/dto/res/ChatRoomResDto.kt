@@ -21,4 +21,6 @@ data class ChatRoomResDto(
     /** 메시지 옆 안 읽은 사람 수 계산용 */
     val reads: List<ReadStateResDto> = emptyList(),
     val muted: Boolean = false,
+    /** 채널 순서 (같은 카테고리 안에서 작을수록 위, 같으면 먼저 만든 것) */
+    val sortOrder: Int = 0,
 )

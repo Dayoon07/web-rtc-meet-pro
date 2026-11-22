@@ -11,6 +11,7 @@ import { MeetingsPage } from '@/pages/meetings'
 import { NotFoundPage } from '@/pages/not-found'
 import { OAuthCallbackPage } from '@/pages/oauth-callback'
 import { JoinTeamPage } from '@/pages/join-team'
+import { TeamSlugPage } from '@/pages/team-slug'
 import { OnboardingPage } from '@/pages/onboarding'
 import { TeamStartPage } from '@/pages/team-start'
 import { ForgotPasswordPage, ResetPasswordPage } from '@/pages/password-reset'
@@ -69,7 +70,13 @@ export const router = createBrowserRouter([
           {
             element: <RequireCompletedProfile />,
             children: [
-              { element: <AuthLayout />, children: [{ path: ROUTES.joinPattern, element: <JoinTeamPage />, handle: { title: 'join.title' } }] },
+              {
+                element: <AuthLayout />,
+                children: [
+                  { path: ROUTES.joinPattern, element: <JoinTeamPage />, handle: { title: 'join.title' } },
+                  { path: ROUTES.teamSlugPattern, element: <TeamSlugPage />, handle: { title: 'teams.slug.title' } },
+                ],
+              },
               { path: ROUTES.meetPattern, lazy: async () => ({ Component: (await import('@/pages/meet')).MeetPage }) },
               {
                 path: ROUTES.app,

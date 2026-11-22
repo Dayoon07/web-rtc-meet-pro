@@ -14,4 +14,6 @@ data class TeamSummaryResDto(
     val myPermissions: List<TeamPermission>,
     val memberCount: Int,
     val createdAt: LocalDateTime,
+    /** 고정 주소 /t/{slug}. null = 없음 */
+    val slug: String? = null,
 )

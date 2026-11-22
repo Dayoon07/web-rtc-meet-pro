@@ -41,6 +41,8 @@ import com.webrtcmeetpro.domain.notification.NotificationType
 import com.webrtcmeetpro.domain.team.TeamPermission
 import com.webrtcmeetpro.application.plan.PlanService
 import com.webrtcmeetpro.application.team.TeamAccess
+import com.webrtcmeetpro.application.team.TeamAuditService
+import com.webrtcmeetpro.domain.team.TeamAuditAction
 import com.webrtcmeetpro.domain.user.User
 import com.webrtcmeetpro.domain.user.UserRepository
 import org.springframework.stereotype.Service
@@ -81,6 +83,7 @@ class ChatService(
     private val push: PushService,
     private val realtime: RealtimePublisher,
     private val json: JsonMapper,
+    private val audit: TeamAuditService,
 ) {
 
     fun rooms(teamId: Long, userId: Long): List<ChatRoomResDto> {
@@ -136,7 +139,8 @@ class ChatService(
         categoryId?.let { requireCategory(teamId, it) }
 
         val invitees = validTeamMembers(teamId, memberIds) - userId
-        val room = roomRepository.save(ChatRoom.group(teamId, userId, name).apply { moveTo(categoryId) })
+        val room = roomRepository.save(ChatRoom.group(teamId, userId, name).apply { place(categoryId, nextChannelOrder(teamId, categoryId)) })
+        audit.record(teamId, userId, TeamAuditAction.CHANNEL_CREATED, room.name)
         ensureMember(room.id!!, userId, invitedBy = null)
         invitees.forEach { ensureMember(room.id!!, it, invitedBy = userId) }
 
@@ -173,11 +177,14 @@ class ChatService(
         teamAccess.requirePermission(room.teamId, userId, TeamPermission.CREATE_GROUP_ROOM)
         name?.let {
             if (it.isBlank()) throw BusinessException(ErrorCode.INVALID_INPUT)
+            val old = room.name
             room.rename(it)
+            if (room.name != old) audit.record(room.teamId, userId, TeamAuditAction.CHANNEL_RENAMED, old, room.name)
         }
-        if (moveCategory) {
-            categoryId?.let { requireCategory(room.teamId, it) }
-            room.moveTo(categoryId)
+        if (moveCategory && categoryId != room.categoryId) {
+            val category = categoryId?.let { requireCategory(room.teamId, it) }
+            room.place(categoryId, nextChannelOrder(room.teamId, categoryId))
+            audit.record(room.teamId, userId, TeamAuditAction.CHANNEL_MOVED, room.name, category?.name)
         }
         pushTeam(room.teamId, ChatEventResDto("ROOM", room.teamId, roomId))
         return view(room, me)
@@ -210,6 +217,7 @@ class ChatService(
         if (name.isBlank()) throw BusinessException(ErrorCode.INVALID_INPUT)
         val next = (categoryRepository.findAllByTeamIdAndDeletedFalseOrderBySortOrderAscIdAsc(teamId).maxOfOrNull { it.sortOrder } ?: -1) + 1
         val saved = categoryRepository.save(ChatCategory(teamId, name.trim().take(50), next))
+        audit.record(teamId, userId, TeamAuditAction.CATEGORY_CREATED, saved.name)
         pushTeam(teamId, ChatEventResDto("CATEGORIES", teamId, 0))
         return categoryView(saved)
     }
@@ -219,7 +227,9 @@ class ChatService(
         val category = categoryRepository.findCategoryById(categoryId)?.takeIf { !it.deleted } ?: throw BusinessException(ErrorCode.CATEGORY_NOT_FOUND)
         teamAccess.requirePermission(category.teamId, userId, TeamPermission.CREATE_GROUP_ROOM)
         if (name.isBlank()) throw BusinessException(ErrorCode.INVALID_INPUT)
+        val old = category.name
         category.rename(name)
+        if (category.name != old) audit.record(category.teamId, userId, TeamAuditAction.CATEGORY_RENAMED, old, category.name)
         pushTeam(category.teamId, ChatEventResDto("CATEGORIES", category.teamId, 0))
         return categoryView(category)
     }
@@ -231,8 +241,49 @@ class ChatService(
         teamAccess.requirePermission(category.teamId, userId, TeamPermission.CREATE_GROUP_ROOM)
         roomRepository.findAllByTeamIdAndDeletedFalse(category.teamId).filter { it.categoryId == categoryId }.forEach { it.moveTo(null) }
         category.delete()
+        audit.record(category.teamId, userId, TeamAuditAction.CATEGORY_DELETED, category.name)
         pushTeam(category.teamId, ChatEventResDto("CATEGORIES", category.teamId, 0))
     }
+
+    /** 사이드바에서 카테고리를 끌어 옮긴 뒤의 순서. 목록에 없는 카테고리는 그 뒤로 */
+    @Transactional
+    fun reorderCategories(teamId: Long, userId: Long, categoryIds: List<Long>): List<ChatCategoryResDto> {
+        teamAccess.requirePermission(teamId, userId, TeamPermission.CREATE_GROUP_ROOM)
+        val all = categoryRepository.findAllByTeamIdAndDeletedFalseOrderBySortOrderAscIdAsc(teamId)
+        val byId = all.associateBy { it.id!! }
+        if (categoryIds.any { it !in byId }) throw BusinessException(ErrorCode.CATEGORY_NOT_FOUND)
+        val ordered = categoryIds.distinct().map(byId::getValue) + all.filter { it.id !in categoryIds }
+        ordered.forEachIndexed { i, c -> c.sortOrder = i }
+        pushTeam(teamId, ChatEventResDto("CATEGORIES", teamId, 0))
+        return ordered.map(::categoryView)
+    }
+
+    /**
+     * 채널을 끌어 놓은 뒤 그 카테고리(null = 카테고리 없음)의 채널 순서. 다른 카테고리에서 온 채널도 이 카테고리로 옮긴다.
+     * 내가 들어가 있지 않은 채널은 화면에 없으니 목록에 없을 수 있고, 그 채널은 뒤로 간다.
+     */
+    @Transactional
+    fun reorderChannels(teamId: Long, userId: Long, categoryId: Long?, roomIds: List<Long>) {
+        teamAccess.requirePermission(teamId, userId, TeamPermission.CREATE_GROUP_ROOM)
+        val category = categoryId?.let { requireCategory(teamId, it) }
+        val channels = roomRepository.findAllByTeamIdAndDeletedFalse(teamId).filter { it.isGroup }
+        val byId = channels.associateBy { it.id!! }
+        val ids = roomIds.distinct()
+        if (ids.any { it !in byId }) throw BusinessException(ErrorCode.CHAT_ROOM_NOT_FOUND)
+        val moved = ids.map(byId::getValue)
+        moved.filter { it.categoryId != categoryId }.forEach {
+            audit.record(teamId, userId, TeamAuditAction.CHANNEL_MOVED, it.name, category?.name)
+        }
+        moved.forEachIndexed { i, room -> room.place(categoryId, i) }
+        channels.filter { it.categoryId == categoryId && it.id !in ids }
+            .sortedWith(compareBy({ it.sortOrder }, { it.id }))
+            .forEachIndexed { i, room -> room.place(categoryId, ids.size + i) }
+        pushTeam(teamId, ChatEventResDto("ROOM", teamId, 0))
+    }
+
+    /** 새 채널이나 다른 카테고리로 옮긴 채널은 맨 아래로 */
+    private fun nextChannelOrder(teamId: Long, categoryId: Long?): Int =
+        (roomRepository.findAllByTeamIdAndDeletedFalse(teamId).filter { it.isGroup && it.categoryId == categoryId }.maxOfOrNull { it.sortOrder } ?: -1) + 1
 
     private fun requireCategory(teamId: Long, categoryId: Long): ChatCategory =
         categoryRepository.findCategoryById(categoryId)?.takeIf { it.teamId == teamId && !it.deleted }
@@ -657,6 +708,7 @@ class ChatService(
             lastMessageAt = room.lastMessageAt,
             createdAt = room.createdDt,
             notice = room.noticeContent?.let { ChatNoticeResDto(it, room.noticeBy?.let(users::get)?.let(::userView), room.noticeAt) },
+            sortOrder = room.sortOrder,
         )
     }
 

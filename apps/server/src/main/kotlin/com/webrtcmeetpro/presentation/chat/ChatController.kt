@@ -8,6 +8,8 @@ import com.webrtcmeetpro.domain.chat.dto.req.MuteReqDto
 import com.webrtcmeetpro.domain.chat.dto.req.NoticeReqDto
 import com.webrtcmeetpro.domain.chat.dto.req.OpenDirectReqDto
 import com.webrtcmeetpro.domain.chat.dto.req.ReactionReqDto
+import com.webrtcmeetpro.domain.chat.dto.req.ReorderCategoriesReqDto
+import com.webrtcmeetpro.domain.chat.dto.req.ReorderChannelsReqDto
 import com.webrtcmeetpro.domain.chat.dto.req.SendMessageReqDto
 import com.webrtcmeetpro.domain.chat.dto.req.UpdateChannelReqDto
 import org.springframework.web.bind.annotation.PatchMapping
@@ -86,6 +88,15 @@ class ChatController(private val chat: ChatService) {
     @DeleteMapping("/chat/categories/{categoryId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun deleteCategory(@AuthenticationPrincipal jwt: Jwt, @PathVariable categoryId: Long) = chat.deleteCategory(categoryId, jwt.userId)
+
+    @PutMapping("/teams/{teamId}/chat/categories/order")
+    fun reorderCategories(@AuthenticationPrincipal jwt: Jwt, @PathVariable teamId: Long, @Valid @RequestBody req: ReorderCategoriesReqDto) =
+        chat.reorderCategories(teamId, jwt.userId, req.categoryIds)
+
+    @PutMapping("/teams/{teamId}/chat/channels/order")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun reorderChannels(@AuthenticationPrincipal jwt: Jwt, @PathVariable teamId: Long, @Valid @RequestBody req: ReorderChannelsReqDto) =
+        chat.reorderChannels(teamId, jwt.userId, req.categoryId, req.roomIds)
 
     @GetMapping("/chat/rooms/{roomId}")
     fun room(@AuthenticationPrincipal jwt: Jwt, @PathVariable roomId: Long) = chat.room(roomId, jwt.userId)

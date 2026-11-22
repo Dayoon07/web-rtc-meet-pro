@@ -336,7 +336,8 @@ fun ChatListScreen(
                     }
                     else -> {
                         // 디스코드처럼: 카테고리(부서) → 채널, 카테고리 없는 채널, 1:1 대화
-                        val channels = rooms.filter { it.type == ChatRoomType.GROUP }
+                        // 웹에서 관리자가 끌어 정한 순서, 같으면 먼저 만든 채널이 위
+                        val channels = rooms.filter { it.type == ChatRoomType.GROUP }.sortedWith(compareBy({ it.sortOrder }, { it.id }))
                         val known = state.categories.map { it.id }.toSet()
                         // (제목, 방들, 카테고리). 관리자는 빈 카테고리도 보여서 고치거나 지울 수 있다
                         val sections = state.categories.map { c -> Triple(c.name, channels.filter { it.categoryId == c.id }, c) } +

@@ -102,6 +102,7 @@ class PlanFakes(val plans: List<Plan>) {
         override fun findAllByOwnerIdAndStatus(ownerId: Long, status: TeamStatus) = teams.filter { it.ownerId == ownerId && it.status == status }
         override fun findAllByIdInAndStatus(ids: Collection<Long>, status: TeamStatus) = teams.filter { it.id in ids && it.status == status }
         override fun findAllByOverageAllowedTrueAndStatus(status: TeamStatus) = teams.filter { it.overageAllowed && it.status == status }
+        override fun findBySlug(slug: String) = teams.find { it.slug == slug }
     }
     val memberRepo = object : TeamMemberRepository {
         override fun save(member: TeamMember) = TestIds.assign(member).also { if (it !in members) members += it }

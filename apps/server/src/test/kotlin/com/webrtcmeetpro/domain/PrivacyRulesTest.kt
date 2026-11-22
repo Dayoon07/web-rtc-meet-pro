@@ -24,11 +24,12 @@ class PrivacyRulesTest {
             override fun deleteTranscriptsBefore(before: LocalDateTime) = 0.also { cutoffs["transcript"] = before }
             override fun deleteAdminAccessLogsBefore(before: LocalDateTime) = 0.also { cutoffs["admin"] = before }
             override fun deleteRevokedRefreshTokensBefore(before: LocalDateTime) = 0.also { cutoffs["token"] = before }
+            override fun deleteTeamAuditLogsBefore(before: LocalDateTime) = 0.also { cutoffs["teamAudit"] = before }
         }
         PrivacyRetentionService(purger).purge(now)
         val oneYear = now.minusYears(1)
         assertEquals(mapOf("login" to oneYear, "error" to oneYear, "participant" to oneYear, "transcript" to oneYear,
-            "admin" to now.minusYears(2), "token" to now.minusDays(30)), cutoffs)
+            "admin" to now.minusYears(2), "token" to now.minusDays(30), "teamAudit" to oneYear), cutoffs)
     }
 
     @Test

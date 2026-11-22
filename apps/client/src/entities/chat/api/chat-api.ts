@@ -10,6 +10,8 @@ import type {
   MarkReadRequest,
   NoticeRequest,
   OpenDirectRequest,
+  ReorderCategoriesRequest,
+  ReorderChannelsRequest,
   MuteRequest,
   ReactionRequest,
   SendOptions,
@@ -48,6 +50,10 @@ export const chatApi = {
   renameCategory: (categoryId: number, name: string) =>
     request<ChatCategory>(API.chat.category(categoryId), { method: 'PATCH', json: { name } satisfies CategoryRequest }),
   deleteCategory: (categoryId: number) => request<void>(API.chat.category(categoryId), { method: 'DELETE' }),
+  reorderCategories: (teamId: number, categoryIds: number[]) =>
+    request<ChatCategory[]>(API.teams.chatCategoriesOrder(teamId), { method: 'PUT', json: { categoryIds } satisfies ReorderCategoriesRequest }),
+  reorderChannels: (teamId: number, categoryId: number | null, roomIds: number[]) =>
+    request<void>(API.teams.chatChannelsOrder(teamId), { method: 'PUT', json: { categoryId, roomIds } satisfies ReorderChannelsRequest }),
   invite: (roomId: number, userIds: number[]) =>
     request<ChatRoom>(API.chat.members(roomId), { method: 'POST', json: { userIds } satisfies InviteMembersRequest }),
   leave: (roomId: number) => request<void>(API.chat.leave(roomId), { method: 'POST' }),

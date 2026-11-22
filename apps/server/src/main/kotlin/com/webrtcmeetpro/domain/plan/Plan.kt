@@ -62,6 +62,11 @@ class Plan(
     @Column(nullable = false)
     var overagePricePerMember: Long = 9900,
 
+    /** 이메일 도메인 제한·관리 이력 (Business) */
+    @Convert(converter = YesNoConverter::class)
+    @Column(nullable = false)
+    var adminTools: Boolean = false,
+
     @Column(nullable = false)
     var sortOrder: Int = 0,
 

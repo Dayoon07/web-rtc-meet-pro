@@ -112,6 +112,8 @@ data class ChatRoom(
     val reads: List<ReadState> = emptyList(),
     /** 내가 이 방 알림을 껐는지 */
     val muted: Boolean = false,
+    /** 채널 순서 (웹 사이드바에서 끌어 바꾼 순서. 같은 카테고리 안에서 작을수록 위) */
+    val sortOrder: Int = 0,
 ) {
     /** 목록·상단에 보여 줄 이름: 그룹은 방 이름, 1:1 은 상대 닉네임 */
     fun title(myId: Long): String =

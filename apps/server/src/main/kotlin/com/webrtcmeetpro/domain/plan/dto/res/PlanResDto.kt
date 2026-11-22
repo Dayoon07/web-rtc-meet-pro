@@ -22,6 +22,8 @@ data class PlanResDto(
     /** 0 = 없음 */
     val liveCaptionMinutes: Int,
     val overagePricePerMember: Long,
+    /** 이메일 도메인 제한·관리 이력 */
+    val adminTools: Boolean,
     /** 클수록 높은 플랜 */
     val rank: Int,
 ) {
@@ -41,6 +43,7 @@ data class PlanResDto(
             aiNotesMinutes = plan.aiNotesMinutes,
             liveCaptionMinutes = plan.liveCaptionMinutes,
             overagePricePerMember = plan.overagePricePerMember,
+            adminTools = plan.adminTools,
             rank = plan.sortOrder,
         )
     }

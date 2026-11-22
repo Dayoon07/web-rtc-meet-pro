@@ -364,6 +364,7 @@
     <string name="error_INVITE_LINK_NOT_FOUND">This invite link doesn\'t exist or was deleted</string>
     <string name="error_INVITE_LINK_PASSWORD_REQUIRED">This invite link needs a password</string>
     <string name="error_INVITE_LINK_WRONG_PASSWORD">Wrong invite link password</string>
+    <string name="error_EMAIL_DOMAIN_NOT_ALLOWED">Only emails from the team’s allowed domains can join this team.</string>
     <string name="error_INVALID_INVITE_LINK_PASSWORD">Use 4–64 characters for the invite link password</string>
     <string name="error_REFUND_ALREADY_DONE">This payment was already refunded</string>
     <string name="error_REFUND_NOT_LATEST">Only the latest payment can be refunded</string>

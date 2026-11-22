@@ -1,6 +1,8 @@
 package com.webrtcmeetpro.infrastructure.team
 
 import com.webrtcmeetpro.domain.team.Team
+import com.webrtcmeetpro.domain.team.TeamAuditLog
+import com.webrtcmeetpro.domain.team.TeamAuditLogRepository
 import com.webrtcmeetpro.domain.team.TeamInvitation
 import com.webrtcmeetpro.domain.team.TeamInvitationRepository
 import com.webrtcmeetpro.domain.team.TeamInviteLink
@@ -17,3 +19,5 @@ interface TeamMemberJpaRepository : JpaRepository<TeamMember, Long>, TeamMemberR
 interface TeamInvitationJpaRepository : JpaRepository<TeamInvitation, Long>, TeamInvitationRepository
 
 interface TeamInviteLinkJpaRepository : JpaRepository<TeamInviteLink, Long>, TeamInviteLinkRepository
+
+interface TeamAuditLogJpaRepository : JpaRepository<TeamAuditLog, Long>, TeamAuditLogRepository

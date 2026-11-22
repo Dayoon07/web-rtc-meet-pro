@@ -2,9 +2,12 @@ package com.webrtcmeetpro.presentation.team
 
 import com.webrtcmeetpro.domain.team.dto.req.ChangeRoleReqDto
 import com.webrtcmeetpro.domain.team.dto.req.CreateTeamReqDto
+import com.webrtcmeetpro.domain.team.dto.req.EmailDomainsReqDto
+import com.webrtcmeetpro.domain.team.dto.req.UpdateTeamReqDto
 import com.webrtcmeetpro.domain.team.dto.req.InviteLinkPasswordReqDto
 import com.webrtcmeetpro.domain.team.dto.req.InviteReqDto
 import com.webrtcmeetpro.common.web.userId
+import com.webrtcmeetpro.application.team.TeamAuditService
 import com.webrtcmeetpro.application.team.TeamInviteLinkService
 import com.webrtcmeetpro.application.team.TeamService
 import com.webrtcmeetpro.domain.team.TeamRole
@@ -21,6 +24,8 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
@@ -28,7 +33,26 @@ import org.springframework.web.bind.annotation.RestController
 
 @RestController
 @RequestMapping("/api")
-class TeamController(private val teamService: TeamService, private val inviteLinks: TeamInviteLinkService) {
+class TeamController(
+    private val teamService: TeamService,
+    private val inviteLinks: TeamInviteLinkService,
+    private val audit: TeamAuditService,
+) {
+
+    @GetMapping("/teams/by-slug/{slug}")
+    fun bySlug(@AuthenticationPrincipal jwt: Jwt, @PathVariable slug: String) = teamService.bySlug(slug, jwt.userId)
+
+    @PatchMapping("/teams/{teamId}")
+    fun update(@AuthenticationPrincipal jwt: Jwt, @PathVariable teamId: Long, @Valid @RequestBody req: UpdateTeamReqDto) =
+        teamService.update(teamId, jwt.userId, req.name, req.description, req.slug)
+
+    @PutMapping("/teams/{teamId}/email-domains")
+    fun emailDomains(@AuthenticationPrincipal jwt: Jwt, @PathVariable teamId: Long, @Valid @RequestBody req: EmailDomainsReqDto) =
+        teamService.restrictEmailDomains(teamId, jwt.userId, req.domains)
+
+    @GetMapping("/teams/{teamId}/audit-logs")
+    fun auditLogs(@AuthenticationPrincipal jwt: Jwt, @PathVariable teamId: Long, @RequestParam(required = false) before: Long?) =
+        audit.list(teamId, jwt.userId, before)
 
     @GetMapping("/teams/{teamId}/invite-links")
     fun inviteLinks(@AuthenticationPrincipal jwt: Jwt, @PathVariable teamId: Long) = inviteLinks.list(teamId, jwt.userId)

@@ -48,6 +48,8 @@ export type ChatRoom = {
   notice?: ChatNotice | null
   reads?: ReadState[]
   muted?: boolean
+  /** 채널 순서 (같은 카테고리 안에서 작을수록 위) */
+  sortOrder?: number
 }
 
 export type ChatCategory = { id: number; name: string; sortOrder: number }
@@ -65,6 +67,8 @@ export type MeetingNotesCard = { meetingId: number; title: string; summary: stri
 
 export type OpenDirectRequest = { userId: number }
 export type CreateGroupRequest = { name: string; memberIds: number[]; categoryId: number | null }
+export type ReorderCategoriesRequest = { categoryIds: number[] }
+export type ReorderChannelsRequest = { categoryId: number | null; roomIds: number[] }
 export type UpdateChannelRequest = { name?: string; categoryId?: number | null; moveCategory?: boolean }
 export type CategoryRequest = { name: string }
 export type InviteMembersRequest = { userIds: number[] }

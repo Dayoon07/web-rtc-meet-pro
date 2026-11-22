@@ -95,6 +95,12 @@ enum class ErrorCode(val status: HttpStatus, val message: String) {
     OWNER_CANNOT_LEAVE(HttpStatus.BAD_REQUEST, "팀을 만든 사람은 나갈 수 없습니다. 팀을 삭제해 주세요."),
     CANNOT_REMOVE_MEMBER(HttpStatus.FORBIDDEN, "이 팀원을 내보낼 권한이 없습니다."),
     CANNOT_CHANGE_OWN_ROLE(HttpStatus.BAD_REQUEST, "자기 역할은 바꿀 수 없습니다."),
+    TEAM_SLUG_INVALID(HttpStatus.BAD_REQUEST, "팀 주소는 영어 소문자·숫자·하이픈(-)으로 3~30자로 정해 주세요."),
+    TEAM_SLUG_TAKEN(HttpStatus.CONFLICT, "다른 팀이 쓰고 있는 주소입니다."),
+    INVALID_EMAIL_DOMAIN(HttpStatus.BAD_REQUEST, "이메일 도메인을 확인해 주세요. (예: company.com, 최대 20개)"),
+    EMAIL_DOMAIN_NOT_ALLOWED(HttpStatus.FORBIDDEN, "이 팀은 {{domains}} 이메일만 들어올 수 있습니다."),
+    PLAN_ADMIN_TOOLS_REQUIRED(HttpStatus.FORBIDDEN, "Business 플랜에서 쓸 수 있는 관리 기능입니다."),
+    CANNOT_VIEW_AUDIT_LOG(HttpStatus.FORBIDDEN, "관리 이력은 팀 소유자나 관리자만 볼 수 있습니다."),
 
     MESSAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "메시지를 찾을 수 없습니다."),
     NOT_MESSAGE_SENDER(HttpStatus.FORBIDDEN, "내가 보낸 메시지만 고칠 수 있습니다."),

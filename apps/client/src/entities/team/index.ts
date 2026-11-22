@@ -4,6 +4,8 @@ export {
   useInviteLinkPreviewQuery,
   useInviteLinksQuery,
   useMyInvitationsQuery,
+  useTeamAuditLogsQuery,
+  useTeamBySlugQuery,
   useTeamInvitationsQuery,
   useTeamQuery,
   useTeamsQuery,

@@ -363,6 +363,7 @@
     <string name="error_INVITE_LINK_NOT_FOUND">找不到邀请链接或已被删除</string>
     <string name="error_INVITE_LINK_PASSWORD_REQUIRED">此邀请链接需要密码</string>
     <string name="error_INVITE_LINK_WRONG_PASSWORD">邀请链接密码不正确</string>
+    <string name="error_EMAIL_DOMAIN_NOT_ALLOWED">该团队只允许指定域名的邮箱加入。</string>
     <string name="error_INVALID_INVITE_LINK_PASSWORD">邀请链接密码请设置为 4~64 个字符</string>
     <string name="error_REFUND_ALREADY_DONE">该付款已退款</string>
     <string name="error_REFUND_NOT_LATEST">只能退款最近一次付款</string>

@@ -22,6 +22,10 @@ export const ROUTES = {
   joinPattern: '/join/:token',
   join: (token: string) => `/join/${token}`,
 
+  /** 팀 고정 주소 */
+  teamSlugPattern: '/t/:slug',
+  teamSlug: (slug: string) => `/t/${slug}`,
+
   app: APP,
   chat: (teamId?: number | string, roomId?: number | string) =>
     teamId == null ? `${APP}/chat` : roomId == null ? `${APP}/chat/${teamId}` : `${APP}/chat/${teamId}/${roomId}`,

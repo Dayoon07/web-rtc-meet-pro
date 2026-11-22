@@ -10,6 +10,7 @@ import com.webrtcmeetpro.common.error.BusinessException
 import com.webrtcmeetpro.common.error.ErrorCode
 import com.webrtcmeetpro.domain.notification.NotificationType
 import com.webrtcmeetpro.domain.team.Team
+import com.webrtcmeetpro.domain.team.TeamAuditAction
 import com.webrtcmeetpro.domain.team.TeamInviteLink
 import com.webrtcmeetpro.domain.team.TeamInviteLinkRepository
 import com.webrtcmeetpro.domain.team.TeamMember
@@ -40,6 +41,7 @@ class TeamInviteLinkService(
     private val overage: MemberOverageService,
     private val notifications: NotificationService,
     private val passwordEncoder: PasswordEncoder,
+    private val audit: TeamAuditService,
 ) {
     private val random = SecureRandom()
 
@@ -58,6 +60,7 @@ class TeamInviteLinkService(
         val pw = password?.takeIf { it.isNotBlank() }
         if (pw != null && pw.length !in PASSWORD_LENGTH) throw BusinessException(ErrorCode.INVALID_INVITE_LINK_PASSWORD, mapOf("min" to PASSWORD_LENGTH.first, "max" to PASSWORD_LENGTH.last))
         val link = links.save(TeamInviteLink(teamId, newToken(), pw?.let(passwordEncoder::encode), userId))
+        audit.record(teamId, userId, TeamAuditAction.INVITE_LINK_CREATED, null, if (pw != null) "password" else null)
         return view(link, users.findUserById(userId)?.nickname)
     }
 
@@ -67,6 +70,7 @@ class TeamInviteLinkService(
         access.requirePermission(teamId, userId, TeamPermission.INVITE_MEMBER)
         val link = links.findInviteLinkById(linkId)?.takeIf { it.teamId == teamId && !it.deleted } ?: throw BusinessException(ErrorCode.INVITE_LINK_NOT_FOUND)
         link.delete()
+        audit.record(teamId, userId, TeamAuditAction.INVITE_LINK_DELETED)
     }
 
     fun preview(token: String, userId: Long): InviteLinkPreviewResDto {
@@ -90,9 +94,14 @@ class TeamInviteLinkService(
             if (password.isNullOrEmpty()) throw BusinessException(ErrorCode.INVITE_LINK_PASSWORD_REQUIRED)
             if (!passwordEncoder.matches(password, link.passwordHash)) throw BusinessException(ErrorCode.INVITE_LINK_WRONG_PASSWORD)
         }
+        val plan = planService.planOfTeam(teamId)
+        val me = users.findUserById(userId) ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
+        // 도메인 제한이 있으면 남의 회사 이메일로 가입만 해서 들어오지 못하게 인증된 이메일만 본다
+        if (plan.adminTools && team.allowedEmailDomains.isNotEmpty() && !me.isEmailVerified) throw BusinessException(ErrorCode.EMAIL_NOT_VERIFIED)
+        requireAllowedEmail(team, plan, me.email)
         // 이미 소유자의 다른 팀에 있는 사람은 자리를 더 차지하지 않는다
         val ownerMembers = planService.ownerMemberIds(team.ownerId)
-        if (userId !in ownerMembers) overage.requireSeat(team, planService.planOfTeam(teamId), ownerMembers.size.toLong())
+        if (userId !in ownerMembers) overage.requireSeat(team, plan, ownerMembers.size.toLong())
 
         val existing = members.findByTeamIdAndUserId(teamId, userId)
         when {
@@ -101,11 +110,11 @@ class TeamInviteLinkService(
         }
         link.joined()
         overage.onMemberJoined(teamId)
-        val me = users.findUserById(userId)
+        audit.record(teamId, userId, TeamAuditAction.MEMBER_JOINED, me.nickname, "link")
         notifications.notify(
             listOf(link.createdBy),
             NotificationType.TEAM_INVITATION_ACCEPTED,
-            mapOf("teamName" to team.name, "memberName" to (me?.nickname ?: "")),
+            mapOf("teamName" to team.name, "memberName" to me.nickname),
             "/app/teams/$teamId",
         )
         return InviteLinkJoinedResDto(teamId, team.name)

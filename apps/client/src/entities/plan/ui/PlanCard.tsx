@@ -42,6 +42,7 @@ export function PlanCard({ card, action }: { card: PlanCardData; action?: ReactN
       text: t('plan.features.overage', { price: formatPrice(plan.overagePricePerMember) }),
     },
     ...(plan.liveCaptionMinutes > 0 ? [{ on: true, text: t('plan.features.captionsDetail', { minutes: plan.liveCaptionMinutes }) }] : []),
+    ...(plan.adminTools ? [{ on: true, text: t('plan.features.adminTools') }] : []),
   ]
 
   return (

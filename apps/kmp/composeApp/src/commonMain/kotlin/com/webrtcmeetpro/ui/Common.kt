@@ -7,6 +7,7 @@ import com.webrtcmeetpro.resources.error_MEETING_NOT_EDITABLE
 import com.webrtcmeetpro.resources.error_INVITE_LINK_NOT_FOUND
 import com.webrtcmeetpro.resources.error_INVITE_LINK_PASSWORD_REQUIRED
 import com.webrtcmeetpro.resources.error_INVITE_LINK_WRONG_PASSWORD
+import com.webrtcmeetpro.resources.error_EMAIL_DOMAIN_NOT_ALLOWED
 import com.webrtcmeetpro.resources.error_INVALID_INVITE_LINK_PASSWORD
 import com.webrtcmeetpro.resources.error_REFUND_ALREADY_DONE
 import com.webrtcmeetpro.resources.error_REFUND_NOT_LATEST
@@ -150,6 +151,7 @@ fun errorMessage(code: String): String = stringResource(
         "INVITE_LINK_NOT_FOUND" -> Res.string.error_INVITE_LINK_NOT_FOUND
         "INVITE_LINK_PASSWORD_REQUIRED" -> Res.string.error_INVITE_LINK_PASSWORD_REQUIRED
         "INVITE_LINK_WRONG_PASSWORD" -> Res.string.error_INVITE_LINK_WRONG_PASSWORD
+        "EMAIL_DOMAIN_NOT_ALLOWED" -> Res.string.error_EMAIL_DOMAIN_NOT_ALLOWED
         "INVALID_INVITE_LINK_PASSWORD" -> Res.string.error_INVALID_INVITE_LINK_PASSWORD
         "REFUND_ALREADY_DONE" -> Res.string.error_REFUND_ALREADY_DONE
         "REFUND_NOT_LATEST" -> Res.string.error_REFUND_NOT_LATEST

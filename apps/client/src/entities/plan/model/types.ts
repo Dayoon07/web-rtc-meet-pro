@@ -12,6 +12,8 @@ export type Plan = {
   recordingRetentionDays: number
   aiNotesMinutes: number
   liveCaptionMinutes: number
+  /** 이메일 도메인 제한·관리 이력 (Business) */
+  adminTools?: boolean
   overagePricePerMember: number
   rank: number
 }

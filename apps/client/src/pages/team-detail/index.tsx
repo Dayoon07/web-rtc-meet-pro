@@ -12,6 +12,7 @@ import { InviteLinkPanel, InviteMemberPanel } from '@/features/invite-member'
 import { JoinMeetingButton } from '@/features/meeting-actions'
 import { ScheduleMeetingModal, type ScheduleTarget } from '@/features/schedule-meeting'
 import { RemoveMemberButton, TeamExitButton } from '@/features/team-membership'
+import { AuditLogPanel, TeamSettingsPanel } from '@/features/team-settings'
 import { toastError } from '@/shared/api'
 import { cn } from '@/shared/lib/cn'
 import { useFormat } from '@/shared/lib/format'
@@ -19,6 +20,8 @@ import { Avatar, Badge, Button, Card, EmptyState, Select, Spinner } from '@/shar
 import { ROUTES } from '@/shared/config/routes'
 import { useDialog } from '@/shared/lib/use-dialog'
 import { PresenceDot, usePresence } from '@/entities/presence'
+
+type TeamTab = 'members' | 'invite' | 'meetings' | 'settings' | 'audit'
 
 export function TeamDetailPage() {
   const { t } = useTranslation()
@@ -29,7 +32,7 @@ export function TeamDetailPage() {
   const { data: detail, isPending, isError } = useTeamQuery(teamId)
   const statusOf = usePresence(teamId)
   const { data: upcoming = [] } = useMeetingsQuery('upcoming')
-  const [tab, setTab] = useState<'members' | 'invite' | 'meetings'>('members')
+  const [tab, setTab] = useState<TeamTab>('members')
   const scheduling = useDialog<ScheduleTarget>()
 
   const queryClient = useQueryClient()
@@ -55,6 +58,13 @@ export function TeamDetailPage() {
   const canManageRoles = hasTeamPermission(team, 'MANAGE_ROLES')
   const canInvite = hasTeamPermission(team, 'INVITE_MEMBER')
   const meetings = upcoming.filter((m) => m.teamId === teamId)
+  const tabs: TeamTab[] = [
+    'members',
+    ...(canInvite ? (['invite'] as const) : []),
+    'meetings',
+    ...(hasTeamPermission(team, 'MANAGE_TEAM') ? (['settings'] as const) : []),
+    ...(hasTeamPermission(team, 'VIEW_AUDIT_LOG') ? (['audit'] as const) : []),
+  ]
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
@@ -83,8 +93,8 @@ export function TeamDetailPage() {
         </div>
       </div>
 
-      <div role="tablist" className="flex gap-1 border-b border-gray-200 dark:border-gray-800">
-        {(canInvite ? (['members', 'invite', 'meetings'] as const) : (['members', 'meetings'] as const)).map((key) => (
+      <div role="tablist" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-gray-200 [scrollbar-width:none] dark:border-gray-800">
+        {tabs.map((key) => (
           <button
             key={key}
             role="tab"
@@ -92,7 +102,7 @@ export function TeamDetailPage() {
             aria-selected={tab === key}
             onClick={() => setTab(key)}
             className={cn(
-              '-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition-colors',
+              '-mb-px shrink-0 border-b-2 px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-colors',
               tab === key ? 'border-brand-600 text-brand-700 dark:text-brand-300' : 'border-transparent text-gray-500 hover:text-gray-800 dark:hover:text-gray-200',
             )}
           >
@@ -102,7 +112,11 @@ export function TeamDetailPage() {
         ))}
       </div>
 
-      {tab === 'invite' && canInvite ? (
+      {tab === 'settings' && tabs.includes('settings') ? (
+        <TeamSettingsPanel key={team.id} detail={detail} />
+      ) : tab === 'audit' && tabs.includes('audit') ? (
+        <AuditLogPanel detail={detail} />
+      ) : tab === 'invite' && canInvite ? (
         <div className="grid gap-6 xl:grid-cols-2">
           <Card>
             <h3 className="mb-4 font-semibold text-gray-900 dark:text-white">{t('teams.members.invite.title')}</h3>
@@ -182,7 +196,7 @@ export function TeamDetailPage() {
         <EmptyState icon={<CalendarPlus />} title={t('meetings.empty')} description={t('meetings.subtitle')} />
       )}
 
-            {scheduling.open && <ScheduleMeetingModal dialog={scheduling} />}
+      {scheduling.open && <ScheduleMeetingModal dialog={scheduling} />}
     </div>
   )
 }
