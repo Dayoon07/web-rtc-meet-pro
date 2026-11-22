@@ -97,7 +97,7 @@ export function SignupForm() {
     const errors: typeof accountErrors = {}
     if (!EMAIL_RE.test(account.email.trim())) errors.email = t('auth.validation.email')
     if (account.password.length < 8) errors.password = t('auth.validation.passwordLength')
-    else if (!/[A-Za-z]/.test(account.password) || !/\d/.test(account.password)) errors.password = t('auth.validation.passwordMix')
+    else if (!/[A-Za-z]/.test(account.password)) errors.password = t('auth.validation.passwordMix')
     if (account.confirm !== account.password) errors.confirm = t('auth.validation.passwordMismatch')
     setAccountErrors(errors)
     if (Object.keys(errors).length) return

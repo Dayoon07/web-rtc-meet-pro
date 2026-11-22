@@ -34,7 +34,7 @@ export function ChangePasswordButton({ me }: { me: Me }) {
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (form.next.length < 8) return setError(t('auth.validation.passwordLength'))
-    if (!/[A-Za-z]/.test(form.next) || !/\d/.test(form.next)) return setError(t('auth.validation.passwordMix'))
+    if (!/[A-Za-z]/.test(form.next)) return setError(t('auth.validation.passwordMix'))
     if (form.next !== form.confirm) return setError(t('auth.validation.passwordMismatch'))
     setError(null)
     change.mutate()

@@ -86,7 +86,7 @@ export function ResetPasswordPage() {
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (password.length < 8) return setError(t('auth.validation.passwordLength'))
-    if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) return setError(t('auth.validation.passwordMix'))
+    if (!/[A-Za-z]/.test(password)) return setError(t('auth.validation.passwordMix'))
     if (password !== confirm) return setError(t('auth.validation.passwordMismatch'))
     setError(null)
     reset.mutate()
