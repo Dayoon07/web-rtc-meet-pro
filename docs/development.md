@@ -14,7 +14,7 @@ web-rtc-meet-pro/
 │  ├─ media/         mediasoup 3 SFU 사이드카 (Node + socket.io) — 미디어 중계만
 │  └─ kmp/           Kotlin Multiplatform + Compose — Android 앱 · Windows 데스크톱 앱
 ├─ db/
-│  ├─ schema.sql       Oracle DDL v1.10 (19c 이상)
+│  ├─ schema.sql       Oracle DDL v1.12 (19c 이상)
 │  ├─ migrations/      이미 있는 DB 에 바뀐 부분만 적용 (데이터 유지). 예: v0.6-admin-data-changes.sql
 │  ├─ seed.sql         플랜 초기값
 │  ├─ local-setup.sql  로컬 Oracle XE 에 mq 계정 + 테이블 만들기 (SYSTEM 으로 한 번만)
@@ -78,6 +78,8 @@ sqlplus mq/mq@//localhost:1521/XEPDB1 '@db/migrations/v1.7-push-mute-dnd.sql'
 sqlplus mq/mq@//localhost:1521/XEPDB1 '@db/migrations/v1.8-team-invite-links.sql'
 sqlplus mq/mq@//localhost:1521/XEPDB1 '@db/migrations/v1.9-refunds.sql'
 sqlplus mq/mq@//localhost:1521/XEPDB1 '@db/migrations/v1.10-chat-threads.sql'
+sqlplus mq/mq@//localhost:1521/XEPDB1 '@db/migrations/v1.11-push-devices.sql'
+sqlplus mq/mq@//localhost:1521/XEPDB1 '@db/migrations/v1.12-team-admin.sql'
 ```
 
 데이터가 없어져도 되면 SYSTEM 없이 mq 계정으로 테이블만 다시 만든다 (로컬 데이터는 모두 지워진다).
@@ -248,7 +250,7 @@ COMMIT;
 - 회의 중 자막(CC) 아이콘으로 켜고 끈다. 각 참여자 브라우저가 자기 말을 받아써서 보내면, 서버가 지금 회의에 있는 사람들의 언어(화면 언어 ko·en·ja·zh)로 Claude 번역을 해서 모두에게 보낸다. 화면 아래에 말한 사람 이름과 **내 언어로 옮긴 문장**이 뜬다 (같은 언어면 원문을 바로, 다른 언어면 원문이 흐리게 먼저 뜨고 번역이 오면 바뀐다).
 - 받아쓰기는 브라우저에서 한 번만 돈다. AI 회의록도 켜져 있으면 같은 문장이 회의록에도 들어간다.
 - 플랜: Business 만 (`plans.live_caption_minutes` 월 600분). 켜져 있던 시간만큼 쓰고(`ai_usages` CAPTIONS), 다 쓰면 자동으로 꺼진다. 켜짐 상태는 서버 메모리에만 둔다 (서버를 다시 켜면 꺼짐). 번역 모델은 `AI_CAPTION_MODEL` (기본 `claude-opus-5-5`, effort low).
-- 앱: Android 는 앱 안 회의 화면(웹)에서 자막을 볼 수 있다 (받아쓰기는 안 됨), Windows 는 브라우저로 열려서 다 된다.
+- 앱: Android·Windows 모두 앱 안 회의 화면(웹뷰)에서 자막을 볼 수 있다. Windows 는 WebView2 라 받아쓰기도 되고, WebView2 가 없는 PC 는 브라우저로 열린다.
 
 #### 요금제 · 결제 (토스페이먼츠 자동결제)
 
@@ -352,7 +354,7 @@ gradlew :androidApp:assembleDebug
 APK 는 `androidApp/build/outputs/apk/debug/`. 에뮬레이터는 `http://10.0.2.2:8080`(PC 의 localhost)로 붙는다. 실기기는 `Platform.android.kt` 의 주소를 PC 의 LAN IP 로 바꾼다.
 Windows 설치 파일은 `gradlew :composeApp:packageMsi` (또는 `packageExe`).
 
-앱에서 화상회의에 들어가면 로그인된 상태로 브라우저(웹 클라이언트)의 회의실이 열린다. 브라우저는 https 또는 localhost 에서만 카메라를 허용하므로, 에뮬레이터에서 개발할 때는 PC 의 5173 포트를 에뮬레이터 localhost 로 연결해 둔다.
+앱에서 화상회의에 들어가면 로그인된 상태로 웹 클라이언트의 회의실이 앱 안 웹뷰(Android WebView, Windows WebView2)에 열린다. 브라우저는 https 또는 localhost 에서만 카메라를 허용하므로, 에뮬레이터에서 개발할 때는 PC 의 5173 포트를 에뮬레이터 localhost 로 연결해 둔다.
 
 ```bash
 adb reverse tcp:5173 tcp:5173
@@ -373,6 +375,9 @@ DB 서버는 따로 두지 않는다. Render 같은 PaaS 는 WebRTC 미디어(UD
 | 초대 | OWNER/ADMIN 이 이메일로 초대. 멤버 + 대기 중 초대 ≤ 워크스페이스 플랜 `max_members_per_team`. 7일 만료. 미가입자는 같은 이메일로 가입하면 초대가 보인다 |
 | 1:1 채팅 | **같은 팀 팀원끼리만**. 팀원이면 누구나 열 수 있고 두 사람당 방 하나 |
 | 채널(그룹 채팅) | **OWNER·ADMIN** 이 만들고 카테고리(부서)에 넣는다. 개수 제한 없음. 방 참여자는 다른 멤버를 초대할 수 있음 |
+| 채널·카테고리 순서 | OWNER·ADMIN 이 웹 사이드바에서 끌어 바꾼다 (채널은 다른 카테고리로도 옮겨짐). `sort_order` 에 저장되고 같은 값이면 먼저 만든 것이 위. 앱은 같은 순서로 보여 주기만 한다 (끌기는 웹만). 1:1 대화는 최근 대화 순 |
+| 팀 고정 주소 | OWNER 가 팀 설정에서 `/t/{주소}` 를 정한다 (소문자·숫자·하이픈 3~30자, app·admin 같은 예약어 불가, 모든 플랜). 팀원이 열면 그 팀 채팅으로, 팀원이 아니면 안내만 (초대는 따로). 팀을 지우면 주소가 풀린다 |
+| Business 관리 기능 | 플랜 `admin_tools = Y` (Business). ① **이메일 도메인 제한**: OWNER 가 정한 도메인(하위 도메인 포함)의 이메일만 이메일 초대·초대 수락·초대 링크로 들어온다. 초대 링크는 이메일 인증을 마친 계정만. 이미 들어온 팀원은 그대로, 플랜을 내리면 저장만 되고 막지 않음 ② **관리 이력**: 팀원 초대·취소·들어옴·나감·내보냄, 역할, 초대 링크, 채널·카테고리, 팀 이름·주소·도메인 변경을 `team_audit_logs` 에 남기고 OWNER·ADMIN 이 팀 화면 "관리 이력" 탭에서 본다. 기록은 플랜과 관계없이 남기고(올리면 이어서 보임) 1년 뒤 자동 삭제 |
 | 회의 예약 | 팀원 중 참석자 선택(비우면 전체). 예약 시 알림, **시작 10분 전 알림**(30초 주기 스케줄러). 주최자는 언제든, 참석자는 10분 전부터 입장 |
 | 회의 종료 | 마지막 사람이 나가면 ENDED. 예정 시간 안이면 다시 들어와서 재개 가능. 입장만 하고 아무도 없는 회의는 예정 종료 후 자동 종료 |
 | 알림 | DB 에는 `type + params` 만 저장 → 클라이언트가 사용자 언어·시간대로 문장 생성. 접속 중이면 STOMP 로 즉시, 탭이 백그라운드면 브라우저 알림 |
@@ -401,7 +406,7 @@ com/webrtcmeetpro/
 | `user` | users |
 | `auth` | user_social_accounts, refresh_tokens, login_histories |
 | `plan` | plans, subscriptions, billing_keys, payments |
-| `team` | teams, team_members, team_invitations |
+| `team` | teams, team_members, team_invitations, team_invite_links, team_audit_logs |
 | `chat` | chat_rooms, chat_room_members, chat_messages |
 | `meeting` | meetings, meeting_invitees, meeting_participants, meeting_events, meeting_recordings |
 | `notification` | notifications |
@@ -425,8 +430,11 @@ com/webrtcmeetpro/
 | GET | `/api/plans` · `/api/teams/{id}/subscription` · `/api/subscriptions/notices` | 플랜 / 워크스페이스 요금제(적용 중 플랜, 구독들, 내 카드) / 내가 결제한 구독의 만료 안내 |
 | POST · PATCH | `/api/teams/{id}/subscription/purchase` · `/api/subscriptions/{id}` · `/{id}/acknowledge-expiry` | 워크스페이스 플랜 결제(소유자, 월/연, 자동결제) / 자동결제 켜고 끄기 / 만료 창 닫기 |
 | GET · POST · PATCH · DELETE | `/api/teams/{id}/chat/categories` · `/api/chat/categories/{id}` · PATCH `/api/chat/rooms/{id}` | 카테고리(부서) 목록·만들기·이름·지우기 / 채널 이름·카테고리 옮기기 |
+| PUT | `/api/teams/{id}/chat/categories/order` · `/api/teams/{id}/chat/channels/order` | 카테고리 순서(`categoryIds`) / 한 카테고리의 채널 순서(`categoryId`, `roomIds`, 다른 카테고리에서 온 채널은 옮김) — OWNER·ADMIN |
 | POST · DELETE · GET | `/api/billing/card/prepare` · `/api/billing/card` · `/api/billing/payments` | 카드 등록창 값 / 카드 등록·삭제 / 결제 내역 |
-| POST · GET | `/api/teams` · `/api/teams/{id}` | 팀 만들기·목록·상세(팀원, 한도) |
+| POST · GET | `/api/teams` · `/api/teams/{id}` | 팀 만들기·목록·상세(팀원, 한도, 설정) |
+| PATCH · PUT | `/api/teams/{id}` · `/api/teams/{id}/email-domains` | 팀 이름·설명·고정 주소(OWNER) / 이메일 도메인 제한(OWNER, Business. 빈 목록 = 풀기) |
+| GET | `/api/teams/by-slug/{slug}` · `/api/teams/{id}/audit-logs[?before=]` | 고정 주소로 팀 찾기(팀원만) / 관리 이력(OWNER·ADMIN, Business, 50개씩) |
 | POST · GET · DELETE | `/api/teams/{id}/invitations[/{invId}]` | 초대 보내기·목록·취소 |
 | GET · POST | `/api/invitations` · `/{id}/accept` · `/{id}/decline` | 받은 초대 |
 | GET | `/api/teams/{id}/chat/rooms` · `/api/chat/unread-count` | 채팅방 목록(안 읽은 수) / 전체 안 읽은 수 |
@@ -496,16 +504,16 @@ apps/kmp/
 ```
 
 - 화면: 로그인·회원가입, 홈(다가오는 회의·내 팀·알림 종), 채팅(팀별 방 목록, 1:1, 그룹 — 팀 소유자만, 방 초대·나가기), 회의(예정/지난, 예약, 상세, 취소, 참여), 팀(받은 초대 수락·거절, 팀 만들기, 이메일 초대·취소), 알림, 설정.
-- 실시간: 로그인 동안 STOMP 연결 하나를 유지해 새 메시지·알림을 받는다. 다른 화면에 있으면 시스템 알림(Android 알림 / Windows 트레이)을 띄운다. 앱이 꺼져 있을 때의 푸시(FCM)는 아직 없다.
-- 화상회의: 앱이 `POST /api/sessions/web-handoff` 로 60초짜리 1회용 코드를 받아 `웹/oauth/callback?code=…&next=/meet/{id}` 를 연다. **Android 는 앱 안 웹뷰**(카메라·마이크 권한을 앱이 묻는다, 회의에서 나가면 닫힘), **Windows 는 기본 브라우저**. 녹화 목록은 앱 회의 상세에서 보고 재생은 브라우저로.
+- 실시간: 로그인 동안 STOMP 연결 하나를 유지해 새 메시지·알림을 받는다. 다른 화면에 있으면 시스템 알림(Android 알림 / Windows 트레이)을 띄운다. Android 는 앱이 꺼져 있어도 FCM 푸시로 받는다 (`push_devices`). Windows 는 앱이 켜져 있을 때만 받는다.
+- 화상회의: 앱이 `POST /api/sessions/web-handoff` 로 60초짜리 1회용 코드를 받아 `웹/oauth/callback?code=…&next=/meet/{id}` 를 연다. **Android 는 앱 안 웹뷰**(카메라·마이크 권한을 앱이 묻는다, 회의에서 나가면 닫힘), **Windows 는 앱 창 안 WebView2**(런타임이 없는 PC 는 기본 브라우저). 녹화 목록은 앱 회의 상세에서 보고 재생은 브라우저로.
 - 공통으로 쓸 수 있는 건 전부 `commonMain`/`core` 에 있다. JVM API 가 필요한 것은 `jvmSharedMain` 한 곳에, 정말 다른 것(언어 전환, 시스템 알림, 서버 주소·저장 경로)만 `androidMain`/`desktopMain` 에 둔다.
 - 좁은 화면(폰)은 하단 탭, 넓은 창(태블릿·데스크톱)은 왼쪽 레일 — 같은 화면 코드가 폭에 따라 바뀐다.
 - `androidApp` 이 따로 있는 이유: AGP 9 부터 `kotlin.multiplatform` 과 `com.android.application` 을 한 모듈에 둘 수 없다. 그래서 `composeApp` 은 Android 라이브러리 타깃(`com.android.kotlin.multiplatform.library`)이고, 실행 APK 만 `androidApp` 이 만든다.
-- 구글 로그인·프로필 사진 변경·요금제 결제는 아직 웹에서만 된다 (앱은 설정 → "요금제·결제 (웹)" 으로 브라우저를 연다).
+- 구글 로그인·프로필 사진 변경은 앱에서도 된다. 요금제 결제·초과 인원 설정·비밀번호 찾기·팀 설정(고정 주소·도메인 제한·관리 이력)·채널 순서 바꾸기는 웹에서만 한다 (앱은 설정 → "요금제·결제 (웹)" 으로 브라우저를 연다).
+- Windows 앱은 하나만 켜진다 (Windows 이름 있는 뮤텍스). 두 번째로 켜면 이미 켜진 창을 앞으로 가져온다. 업데이트 설치 프로그램이 켜진 MQ 를 먼저 끄므로 재부팅이 필요 없고, 제어판에서 지우면 `%APPDATA%\MQ` 도 지운다.
 
 ## 다음 단계
 
-1. 앱: 화상회의 네이티브(WebRTC), 앱이 꺼져 있을 때 푸시(FCM), 구글 로그인
-2. 워크스페이스: 고정 주소, 카테고리·채널 순서 끌어 옮기기, Business 관리 기능(이메일 도메인 가입 제한, 관리 이력)
-3. CloudFront (S3 재생 트래픽이 커지면), 회의당 인원 부하 테스트 후 조정
-4. 팀원 내보내기·역할 변경, 초대 메일 발송(SMTP)
+1. 앱: 화상회의 네이티브(WebRTC, 지금은 앱 안 웹뷰), Windows 앱이 꺼져 있을 때 알림, 앱에서 채널 순서·팀 설정 바꾸기
+2. CloudFront (S3 재생 트래픽이 커지면), 회의당 인원 부하 테스트 후 조정
+3. 서버를 두 대 이상으로 늘릴 때만: 스케줄러가 한 대에서만 돌게 ShedLock (지금은 서버 한 대라 필요 없다)

@@ -58,7 +58,7 @@ flowchart LR
 
 - **서버(Spring Boot)** 가 회원·팀·채팅·회의·알림·결제를 모두 맡고 Oracle 에 기록합니다. 새 메시지·알림은 STOMP 로 바로 보내고, 창을 닫은 사람에게는 브라우저 푸시를 보냅니다.
 - **mediasoup 사이드카** 는 화상·음성 미디어만 중계합니다. 서버가 발급한 2분짜리 입장 토큰으로만 들어갈 수 있고, 누가 들어오고 나갔는지는 서버에 알려 기록합니다.
-- **앱(Android · Windows)** 은 같은 REST API 와 STOMP 를 쓰는 네이티브 앱입니다. 화상회의는 로그인된 상태로 웹 회의실을 엽니다 (Android 는 앱 안, Windows 는 브라우저).
+- **앱(Android · Windows)** 은 같은 REST API 와 STOMP 를 쓰는 네이티브 앱입니다. 화상회의는 로그인된 상태로 웹 회의실을 앱 안에 엽니다 (Android WebView, Windows WebView2).
 - **관리자 사이트** 는 같은 서버의 `/api/admin` 을 쓰고, 시스템 관리자 계정만 들어갑니다 (대시보드, 에러 기록, 가입 이메일 인증 승인·거절, 결제·환불, DB 데이터 관리).
 
 ## 폴더 구조
@@ -79,7 +79,7 @@ web-rtc-meet-pro/
 │     ├─ androidApp/   Android APK 껍데기 (applicationId, 매니페스트, 아이콘)
 │     └─ core/         model(API 자료) · network(Ktor·STOMP) · data(저장·리포지토리) · designsystem(테마·공통 부품)
 ├─ db/
-│  ├─ schema.sql       Oracle 테이블 전체 (지금 버전 v1.10)
+│  ├─ schema.sql       Oracle 테이블 전체 (지금 버전 v1.12)
 │  ├─ migrations/      이미 있는 DB 에 바뀐 부분만 적용 (데이터 유지)
 │  └─ seed.sql         플랜 초기값
 ├─ deploy/      운영 배포: docker-compose.yml, Caddyfile, Dockerfile, 백업 스크립트, .env.example
