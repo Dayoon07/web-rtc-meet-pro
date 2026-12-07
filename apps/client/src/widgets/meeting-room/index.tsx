@@ -367,9 +367,12 @@ export function MeetingRoom({
             {recorder.recording ? <Square className="fill-red-500 text-red-500" /> : <Circle className={cn(recorder.status === 'starting' && 'animate-pulse', 'text-red-400')} />}
           </ControlButton>
         )}
-        <ControlButton control={{ label: t(notes.on ? 'notes.stop' : 'notes.start'), onClick: () => void notes.toggle() }}>
-          <NotebookPen className={cn(notes.on && 'text-brand-300', notes.busy && 'animate-pulse', !notes.available && !notes.on && 'opacity-50')} />
-        </ControlButton>
+        {/* 서버에 AI 가 없거나 플랜에 회의록이 없으면 버튼을 숨긴다 (자막과 같다) */}
+        {(notes.available || notes.on) && (
+          <ControlButton control={{ label: t(notes.on ? 'notes.stop' : 'notes.start'), onClick: () => void notes.toggle() }}>
+            <NotebookPen className={cn(notes.on && 'text-brand-300', notes.busy && 'animate-pulse')} />
+          </ControlButton>
+        )}
         {(captions.available || captions.on) && (
           <ControlButton control={{ label: t(captions.on ? 'captions.stop' : 'captions.start'), onClick: () => void captions.toggle() }}>
             <Captions className={cn(captions.on && 'text-brand-300', captions.busy && 'animate-pulse')} />

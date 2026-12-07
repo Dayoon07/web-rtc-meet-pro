@@ -100,7 +100,7 @@ const en: Messages = {
     ctaBandBody: 'Signing up is free, and you can change plans anytime.',
   },
   authLayout: {
-    quote: "We talk in department channels and jump into voice right from there when we need to. After the call, AI notes land in the channel.",
+    quote: "We talk in department channels and jump into voice right from there when we need to. No more sending meeting links around.",
     quoteName: 'Minji Kim',
     quoteRole: 'Product Designer',
     socialProof: "Teams talk on MQ every day",

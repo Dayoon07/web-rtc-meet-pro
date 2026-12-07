@@ -1,5 +1,6 @@
 package com.webrtcmeetpro.application.plan
 
+import com.webrtcmeetpro.config.properties.AiProperties
 import com.webrtcmeetpro.config.properties.TossProperties
 import com.webrtcmeetpro.domain.plan.BillingKey
 import com.webrtcmeetpro.domain.plan.BillingKeyRepository
@@ -113,5 +114,6 @@ class PlanFakes(val plans: List<Plan>) {
         override fun findAllByTeamIdInAndStatus(teamIds: Collection<Long>, status: TeamMemberStatus) = members.filter { it.teamId in teamIds && it.status == status }
     }
 
-    fun planService(toss: TossProperties = TossProperties()) = PlanService(planRepo, subscriptionRepo, teamRepo, memberRepo, billingKeyRepo, toss)
+    fun planService(toss: TossProperties = TossProperties(), ai: AiProperties = AiProperties()) =
+        PlanService(planRepo, subscriptionRepo, teamRepo, memberRepo, billingKeyRepo, toss, ai)
 }

@@ -100,7 +100,7 @@ const zh: Messages = {
     ctaBandBody: '注册免费，随时可以更换套餐。',
   },
   authLayout: {
-    quote: "我们在部门频道里聊天，需要时直接转成语音继续讨论。结束后 AI 会议纪要会发到频道里。",
+    quote: "我们在部门频道里聊天，需要时直接转成语音继续讨论。再也不用另外发会议链接了。",
     quoteName: '金敏智',
     quoteRole: '产品设计师',
     socialProof: "许多团队每天都在用 MQ 交流",

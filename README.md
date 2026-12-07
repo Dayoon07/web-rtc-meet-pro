@@ -2,7 +2,8 @@
 
 **MQ** 는 채팅을 중심으로 한 팀 협업 서비스입니다.
 팀을 하나 만들거나 초대 링크로 들어가면, 부서별 채널과 1:1 대화에서 메시지·파일·스레드로 이야기하고,
-필요할 때 그 채널에서 바로 음성·화상 회의로 넘어갑니다. 회의가 끝나면 AI 가 요약·결정 사항·할 일을 정리해 채널에 올립니다.
+필요할 때 그 채널에서 바로 음성·화상 회의로 넘어갑니다.
+AI 회의록(요약·결정 사항·할 일)과 실시간 자막 코드도 들어 있지만, 서버 비용 때문에 운영에서는 꺼 두었습니다 (AI 설정이 없으면 화면에서도 안 보입니다).
 
 - 웹(브라우저), 관리자 사이트, **Android 앱**, **Windows 앱**에서 같은 계정·같은 데이터로 씁니다.
 - 화면은 한국어 · English · 日本語 · 简体中文 4개 언어를 지원합니다.
@@ -19,7 +20,7 @@
 | 미디어 서버 | Node.js, mediasoup 3 (SFU), socket.io |
 | 데이터베이스 | Oracle (로컬: Oracle XE 21c, 운영: Oracle Free 컨테이너) |
 | 앱 (Android · Windows) | Kotlin Multiplatform, Compose Multiplatform, Ktor, Koin, DataStore, Coil |
-| AI | Ollama `qwen2.5:7b` (무료, 직접 실행) 또는 Claude API (선택) |
+| AI (기본 꺼짐) | Ollama `qwen2.5:7b` (무료, 직접 실행) 또는 Claude API (선택). 운영 서버에는 넣지 않았다 |
 | 외부 연동 | 토스페이먼츠(자동결제), AWS S3(파일 저장), Gmail SMTP(메일), Google OAuth(로그인) |
 | 배포 | Docker Compose, Caddy(https), 서버 한 대 (iwinv) |
 

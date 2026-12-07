@@ -9,6 +9,7 @@ import com.webrtcmeetpro.domain.plan.dto.res.WorkspaceRefResDto
 import com.webrtcmeetpro.common.error.BusinessException
 import com.webrtcmeetpro.common.error.ErrorCode
 import com.webrtcmeetpro.config.properties.AiProperties
+import com.webrtcmeetpro.config.properties.AiProvider
 import com.webrtcmeetpro.config.properties.TossProperties
 import com.webrtcmeetpro.domain.plan.BillingCycle
 import com.webrtcmeetpro.domain.plan.BillingKey
@@ -43,9 +44,17 @@ class PlanService(
     private val aiProperties: AiProperties = AiProperties(),
 ) {
 
-    /** 실시간 자막을 꺼 두었으면 자막 시간을 0 으로 보내 요금제 카드에서 빠지게 한다 */
+    /**
+     * 서버에 AI 가 없으면(운영은 비용 때문에 끔) AI 회의록 시간을, 실시간 자막을 꺼 두었으면 자막 시간을 0 으로 보내
+     * 요금제 카드에서 빠지게 한다. 플랜 행의 값은 그대로라 AI 를 다시 켜면 바로 보인다.
+     */
     fun view(plan: Plan): PlanResDto =
-        PlanResDto.from(plan).let { if (aiProperties.liveCaptions) it else it.copy(liveCaptionMinutes = 0) }
+        PlanResDto.from(plan).let { dto ->
+            dto.copy(
+                aiNotesMinutes = if (aiProperties.enabled) dto.aiNotesMinutes else 0,
+                liveCaptionMinutes = if (aiProperties.captionsProvider != AiProvider.NONE) dto.liveCaptionMinutes else 0,
+            )
+        }
 
     fun listPlans(): List<PlanResDto> =
         planRepository.findAllByActiveTrueOrderBySortOrderAsc().map(::view)
